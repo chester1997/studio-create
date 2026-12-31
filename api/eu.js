@@ -10,8 +10,10 @@ export default rota(async req => {
     if (ehDono) await q("insert into ajustes(chave, valor) values ('dono_nome', $1) on conflict (chave) do update set valor = excluded.valor", [JSON.stringify(n)]);
     return { nome: n };
   }
+  // O dono pode se ver como aluno: aí só fica liberado o que o e-mail dele comprou de verdade. Só tira acesso, nunca dá.
+  const simula = ehDono && new URL(req.url, 'http://x').searchParams.get('como') == 'aluno';
   const tem = new Set(a ? (await q('select produto from acessos where aluno = $1', [a.id])).map(x => Number(x.produto)) : []);
   const aj = Object.fromEntries((await q("select chave, valor from ajustes where chave in ('aviso','dono_nome')")).map(x => [x.chave, ler(x.valor)]));
-  const produtos = (await q('select id, nome, tipo, resumo, preco, situacao, capa, pagina, pix, cartao from produtos order by id')).map(p => ({ ...p, id: Number(p.id), pix: !!p.pix, cartao: !!p.cartao, capa: ler(p.capa), liberado: ehDono || tem.has(Number(p.id)) })).filter(p => p.liberado || p.situacao != 'rascunho');
-  return { email: e, nome: (ehDono && aj.dono_nome) || a?.nome || '', dono: ehDono, aviso: aj.aviso || '', produtos };
+  const produtos = (await q('select id, nome, tipo, resumo, preco, situacao, capa, pagina, pix, cartao from produtos order by id')).map(p => ({ ...p, id: Number(p.id), pix: !!p.pix, cartao: !!p.cartao, capa: ler(p.capa), liberado: (ehDono && !simula) || tem.has(Number(p.id)) })).filter(p => p.liberado || p.situacao != 'rascunho');
+  return { email: e, nome: (ehDono && aj.dono_nome) || a?.nome || '', dono: ehDono, simula, aviso: aj.aviso || '', produtos };
 });
