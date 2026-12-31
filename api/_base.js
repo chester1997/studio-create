@@ -15,11 +15,13 @@ export const dono = async () => ler((await q("select valor from ajustes where ch
 // Sessão: e-mail e validade assinados. A chave da assinatura nasce da senha do banco.
 const DIAS = 30, chave = () => { const s = process.env.DATABASE_URL; if (!s) throw new Error('sem DATABASE_URL'); return createHmac('sha256', s).update('studio-create:sessao:1').digest(); };
 const assina = t => createHmac('sha256', chave()).update(t).digest('base64url');
+export const sela = t => assina('selo:' + t);
+export const confere = (x, y) => { const a = Buffer.from(x), b = Buffer.from(y); return a.length == b.length && timingSafeEqual(a, b); };
 export const biscoito = (e, dias = DIAS) => { const t = Buffer.from(JSON.stringify([e, Date.now() + dias * 864e5])).toString('base64url'); return `sc=${t}.${assina(t)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${dias * 86400}`; };
 export const SAIR = 'sc=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
 export function quem(req) {
   const m = /(?:^|;\s*)sc=([\w-]+)\.([\w-]+)/.exec(req.headers.cookie || ''); if (!m) return null;
-  const a = Buffer.from(m[2]), b = Buffer.from(assina(m[1])); if (a.length != b.length || !timingSafeEqual(a, b)) return null;
+  if (!confere(m[2], assina(m[1]))) return null;
   try { const [e, ate] = JSON.parse(Buffer.from(m[1], 'base64url')); return Date.now() < ate ? e : null; } catch { return null; }
 }
 export class Aviso extends Error { constructor(n, t) { super(t); this.n = n; } }

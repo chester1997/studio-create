@@ -1,4 +1,5 @@
 // Painel: toda leitura e toda mudança confere, no servidor, se é o dono.
+import { ligado, venda, verifica } from './_pix.js';
 import { q, rota, quem, dono, email, ler, texto, Aviso } from './_base.js';
 const num = v => { const n = Number(v); if (!Number.isInteger(n) || n < 1) throw new Aviso(400, 'Item não encontrado'); return n; };
 const TIPOS = ['Pack', 'Elementos', 'Skill', 'Curso'], SIT = ['venda', 'breve', 'rascunho'];
@@ -6,8 +7,8 @@ export default rota(async req => {
   const e = quem(req); if (!e) throw new Aviso(401, 'Entre para continuar');
   if (e != await dono()) throw new Aviso(403, 'Só o dono abre o painel');
   if (req.method == 'GET') {
-    const [p, a, ac, v, aj] = await Promise.all([q('select id, nome, tipo, resumo, preco, situacao, capa, pagina, pix, cartao from produtos order by id'), q('select id, email, nome, criado from alunos order by id desc'), q('select aluno, produto from acessos'), q('select id, aluno, produto, valor, meio, situacao, criado from vendas order by id desc limit 1000'), q("select valor from ajustes where chave = 'aviso'")]);
-    return { P: p.map(x => ({ ...x, id: Number(x.id), capa: ler(x.capa), pix: !!x.pix, cartao: !!x.cartao })), A: a.map(x => ({ ...x, id: Number(x.id), pack: ac.filter(y => Number(y.aluno) == Number(x.id)).map(y => Number(y.produto)) })), V: v.map(x => ({ ...x, id: Number(x.id), aluno: Number(x.aluno), produto: Number(x.produto) })), aviso: ler(aj[0]?.valor) || '' };
+    const [p, a, ac, v, aj] = await Promise.all([q('select id, nome, tipo, resumo, preco, situacao, capa, pagina, pix, cartao from produtos order by id'), q('select id, email, nome, criado from alunos order by id desc'), q('select aluno, produto from acessos'), q('select id, aluno, produto, valor, meio, situacao, criado, email, nome from vendas order by id desc limit 1000'), q("select valor from ajustes where chave = 'aviso'")]);
+    return { P: p.map(x => ({ ...x, id: Number(x.id), capa: ler(x.capa), pix: !!x.pix, cartao: !!x.cartao })), A: a.map(x => ({ ...x, id: Number(x.id), pack: ac.filter(y => Number(y.aluno) == Number(x.id)).map(y => Number(y.produto)) })), V: v.map(x => ({ ...x, id: Number(x.id), aluno: x.aluno == null ? null : Number(x.aluno), produto: Number(x.produto) })), aviso: ler(aj[0]?.valor) || '', pix: ligado() };
   }
   const c = req.body || {};
   if (c.acao == 'produto') {
@@ -31,6 +32,11 @@ export default rota(async req => {
     if (!(await q('select 1 as um from alunos where id = $1', [al])).length || !(await q('select 1 as um from produtos where id = $1', [pr])).length) throw new Aviso(404, 'Aluno ou produto não encontrado');
     if (c.tem) await q('insert into acessos(aluno, produto) values ($1, $2) on conflict (aluno, produto) do nothing', [al, pr]); else await q('delete from acessos where aluno = $1 and produto = $2', [al, pr]);
     return;
+  }
+  if (c.acao == 'conferir') {
+    const v = await venda(num(c.venda)); if (!v) throw new Aviso(404, 'Venda não encontrada');
+    const r = await verifica(v); if (!r.consultou) throw new Aviso(429, 'Não deu para consultar agora. Espere um minuto e tente de novo');
+    return { situacao: r.situacao };
   }
   if (c.acao == 'aviso') { await q("insert into ajustes(chave, valor) values ('aviso', $1) on conflict (chave) do update set valor = excluded.valor", [JSON.stringify(texto(c.aviso, 90))]); return; }
   throw new Aviso(400, 'Pedido não aceito');

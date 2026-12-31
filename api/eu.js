@@ -12,6 +12,6 @@ export default rota(async req => {
   }
   const tem = new Set(a ? (await q('select produto from acessos where aluno = $1', [a.id])).map(x => Number(x.produto)) : []);
   const aj = Object.fromEntries((await q("select chave, valor from ajustes where chave in ('aviso','dono_nome')")).map(x => [x.chave, ler(x.valor)]));
-  const produtos = (await q('select id, nome, tipo, resumo, preco, situacao, capa, pagina from produtos order by id')).map(p => ({ ...p, id: Number(p.id), capa: ler(p.capa), liberado: ehDono || tem.has(Number(p.id)) })).filter(p => p.liberado || p.situacao != 'rascunho');
+  const produtos = (await q('select id, nome, tipo, resumo, preco, situacao, capa, pagina, pix, cartao from produtos order by id')).map(p => ({ ...p, id: Number(p.id), pix: !!p.pix, cartao: !!p.cartao, capa: ler(p.capa), liberado: ehDono || tem.has(Number(p.id)) })).filter(p => p.liberado || p.situacao != 'rascunho');
   return { email: e, nome: (ehDono && aj.dono_nome) || a?.nome || '', dono: ehDono, aviso: aj.aviso || '', produtos };
 });
