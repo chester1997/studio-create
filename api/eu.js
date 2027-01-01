@@ -14,6 +14,6 @@ export default rota(async req => {
   const simula = ehDono && new URL(req.url, 'http://x').searchParams.get('como') == 'aluno';
   const tem = new Set(a ? (await q('select produto from acessos where aluno = $1', [a.id])).map(x => Number(x.produto)) : []);
   const aj = Object.fromEntries((await q("select chave, valor from ajustes where chave in ('aviso','dono_nome')")).map(x => [x.chave, ler(x.valor)]));
-  const produtos = (await q('select id, nome, tipo, resumo, preco, situacao, capa, pagina, pix, cartao from produtos order by id')).map(p => ({ ...p, id: Number(p.id), pix: !!p.pix, cartao: !!p.cartao, capa: ler(p.capa), liberado: (ehDono && !simula) || tem.has(Number(p.id)) })).filter(p => p.liberado || p.situacao != 'rascunho');
+  const produtos = (await q('select id, nome, tipo, resumo, preco, situacao, capa, pagina, pix, cartao, (arquivo is not null) as arquivo from produtos order by id')).map(p => ({ ...p, id: Number(p.id), pix: !!p.pix, arquivo: !!p.arquivo, cartao: !!p.cartao, capa: ler(p.capa), liberado: (ehDono && !simula) || tem.has(Number(p.id)) })).filter(p => p.liberado || p.situacao != 'rascunho');
   return { email: e, nome: (ehDono && aj.dono_nome) || a?.nome || '', dono: ehDono, simula, aviso: aj.aviso || '', produtos };
 });
